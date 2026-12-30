@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Средневзвешенный балл</title>
+  <script>
+    const STORAGE_KEY = 'weighted-grade-calculator';
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved && (saved.theme === 'light' || saved.theme === 'dark')) {
+        document.documentElement.dataset.theme = saved.theme;
+      }
+    } catch {}
+  </script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      color-scheme: light;
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --surface-muted: #eef0f3;
+      --panel-border: transparent;
+      --text: #15171c;
+      --muted: #667085;
+      --line: #dfe3e8;
+      --accent: #2457d6;
+      --accent-contrast: #ffffff;
+      --accent-soft: #e7efff;
+      --tile-border: #b7c8ea;
+      --weight-bg: #1a73e8;
+      --weight-contrast: #ffffff;
+      --danger: #b42318;
+      --radius-panel: 20px;
+      --radius-pill: 999px;
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --speed: 180ms;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: #08090b;
+      --surface-muted: #131518;
+      --panel-border: #1a1d23;
+      --text: #f4f6fa;
+      --muted: #8c94a3;
+      --line: #20242c;
+      --accent: #86adff;
+      --accent-contrast: #04070f;
+      --accent-soft: #13203a;
+      --tile-border: #3a5f86;
+      --weight-bg: #1a73e8;
+      --weight-contrast: #ffffff;
+      --danger: #ff8f85;
+    }
+
+    html {
+      background: var(--bg);
+      transition: background-color 300ms var(--ease);
+    }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 300ms var(--ease), color 300ms var(--ease);
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .icon-sprite {
+      position: absolute;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+    }
+
+    .icon {
+      width: 20px;
+      height: 20px;
+      flex: 0 0 auto;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+      transition: transform 260ms var(--ease);
+    }
+
+    .app {
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 16px;
+      margin-bottom: 16px;
+    }
+
+    .app-title {
+      margin: 0;
+      font-size: clamp(1.35rem, 3vw, 1.75rem);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+    }
+
+    .icon-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--muted);
+      transition: background-color var(--speed) var(--ease), color var(--speed) var(--ease), border-color var(--speed) var(--ease), transform 160ms var(--ease);
+    }
+
+    @media (hover: hover) {
+      .icon-button:hover {
+        background: var(--surface-muted);
+        color: var(--text);
+        transform: scale(1.06);
+      }
+    }
+
+    .icon-button:active {
+      transform: scale(0.94);
+    }
+
+    .theme-toggle {
+      position: relative;
+      overflow: hidden;
+      border-color: var(--line);
+    }
+
+    @media (hover: hover) {
+      .theme-toggle:hover {
+        background: var(--surface-muted);
+      }
+    }
+
+    .theme-toggle .icon {
+      position: absolute;
+      transition: opacity 260ms var(--ease), transform 360ms var(--ease);
+    }
+
+    .theme-toggle .icon-sun {
+      opacity: 0;
+      transform: rotate(-90deg) scale(0.6);
+    }
+
+    .theme-toggle .icon-moon {
+      opacity: 1;
+      transform: rotate(0) scale(1);
+    }
+
+    :root[data-theme="dark"] .theme-toggle .icon-sun {
+      opacity: 1;
+      transform: rotate(0) scale(1);
+    }
+
+    :root[data-theme="dark"] .theme-toggle .icon-moon {
+      opacity: 0;
+      transform: rotate(90deg) scale(0.6);
+    }
+
+    @media (hover: hover) {
+      .remove-grade:hover {
+        color: var(--danger);
+      }
+
+      .remove-grade:hover .icon {
+        transform: rotate(90deg);
+      }
+
+      .add-button:hover:not(:disabled) .icon {
+        transform: rotate(90deg);
+      }
+    }
+
+    .card {
+      display: grid;
+      gap: 12px;
+    }
+
+    .panel {
+      min-width: 0;
+      padding: clamp(16px, 2.5vw, 20px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-panel);
+      background: var(--surface);
+      transition: background-color 300ms var(--ease), border-color 300ms var(--ease);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 1.0625rem;
+      font-weight: 650;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+
+    .panel > .panel-title {
+      margin-bottom: 10px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      margin-bottom: 10px;
+    }
+
+    .empty-hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+
+    .grade-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 10px 0;
+    }
+
+    .grade-row:first-child {
+      padding-top: 0;
+    }
+
+    .grade-row + .grade-row {
+      border-top: 1px solid var(--line);
+    }
+
+    .grade-editor {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+      padding: 2px 0;
+    }
+
+    .grade-tile {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 52px;
+      height: 52px;
+      border: 2px solid var(--tile-border);
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--text);
+      transition: background-color 300ms var(--ease), border-color 300ms var(--ease), color 300ms var(--ease);
+    }
+
+    .grade-tile-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .grade-tile-weight {
+      position: absolute;
+      right: -8px;
+      bottom: -8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: var(--radius-pill);
+      background: var(--weight-bg);
+      color: var(--weight-contrast);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .grade-tile-button {
+      grid-column: 1;
+      grid-row: 1;
+      padding: 0;
+      cursor: pointer;
+      transition: background-color var(--speed) var(--ease), border-color var(--speed) var(--ease), color var(--speed) var(--ease), transform 160ms var(--ease);
+    }
+
+    @media (hover: hover) {
+      .grade-tile-button:hover {
+        border-color: var(--accent);
+      }
+    }
+
+    .grade-tile-button[aria-expanded="true"] {
+      border-color: var(--accent);
+    }
+
+    .grade-tile-button:active {
+      transform: scale(0.96);
+    }
+
+    .grade-tile-compact {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+    }
+
+    .grade-tile-compact .grade-tile-value {
+      font-size: 1.25rem;
+    }
+
+    .grade-tile-compact .grade-tile-weight {
+      right: -7px;
+      bottom: -7px;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 5px;
+      font-size: 0.75rem;
+    }
+
+    .picker-group {
+      display: grid;
+      justify-items: start;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .picker-label {
+      padding-left: 8px;
+      color: var(--muted);
+      font-size: 0.6875rem;
+      line-height: 1.2;
+    }
+
+    .segmented {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-muted);
+      transition: background-color 300ms var(--ease);
+    }
+
+    .segmented-grade {
+      display: inline-grid;
+      grid-template-columns: repeat(4, minmax(36px, 1fr));
+    }
+
+    .segmented-option {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .segmented-option input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .segmented-option span {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      min-height: 32px;
+      padding: 4px 9px;
+      border-radius: var(--radius-pill);
+      color: var(--text);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      transition: background-color var(--speed) var(--ease), color var(--speed) var(--ease), transform 160ms var(--ease);
+    }
+
+    .segmented-weight .segmented-option span {
+      min-width: 30px;
+      padding: 4px 6px;
+    }
+
+    @media (hover: hover) {
+      .segmented-option:hover span {
+        background: var(--line);
+      }
+    }
+
+    .segmented-option input:checked + span {
+      background: var(--accent);
+      color: var(--accent-contrast);
+    }
+
+    .segmented-option input:focus-visible + span {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .segmented-option input:active + span {
+      transform: scale(0.95);
+    }
+
+    .remove-grade {
+      grid-column: 3;
+      grid-row: 1;
+      justify-self: end;
+      margin: 0;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .result-tile {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: var(--surface-muted);
+      transition: background-color 300ms var(--ease);
+    }
+
+    .result-tile-final {
+      background: var(--accent-soft);
+    }
+
+    .result-label {
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1.3;
+    }
+
+    .average-value,
+    .final-grade-value {
+      color: var(--accent);
+      font-size: clamp(2rem, 6vw, 2.75rem);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      transition: color 300ms var(--ease);
+    }
+
+    .goal-group {
+      display: grid;
+      gap: 4px;
+      justify-items: start;
+    }
+
+    .goal-label {
+      padding-left: 8px;
+      color: var(--muted);
+      font-size: 0.6875rem;
+      line-height: 1.2;
+    }
+
+    .segmented-target {
+      display: inline-grid;
+      grid-template-columns: repeat(4, minmax(42px, 1fr));
+    }
+
+    .add-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 38px;
+      padding: 8px 12px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--accent);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      transition: color var(--speed) var(--ease), background-color var(--speed) var(--ease);
+    }
+
+    .grades-list + .add-button {
+      margin-top: 6px;
+    }
+
+    @media (hover: hover) {
+      .add-button:hover:not(:disabled) {
+        background: var(--surface-muted);
+      }
+    }
+
+    .forecast-result {
+      transition: color 220ms var(--ease);
+    }
+
+    .forecast-text {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .forecast-result[data-state="achieved"] .forecast-text {
+      color: var(--accent);
+    }
+
+    .variant-list {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      max-height: 220px;
+      margin: 10px 0 0;
+      padding: 0 4px 0 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      list-style: none;
+    }
+
+    .variant-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-muted);
+      transition: background-color 300ms var(--ease);
+    }
+
+    .variant-index {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .variant-grades {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+
+    .variant-work {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .variant-work-count {
+      color: var(--muted);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .variant-join {
+      color: var(--muted);
+      font-size: 0.8125rem;
+    }
+
+    .forecast-count {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    @media (max-width: 560px) {
+      .app {
+        padding: 20px max(12px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      }
+
+      .app-header {
+        flex-wrap: nowrap;
+        gap: 10px 12px;
+        margin-bottom: 14px;
+      }
+
+      .app-title {
+        font-size: 1.2rem;
+      }
+
+      .icon-button {
+        width: 40px;
+        height: 40px;
+      }
+
+      .card {
+        gap: 10px;
+      }
+
+      .panel {
+        padding: 14px;
+        border-radius: 18px;
+      }
+
+      .picker-label,
+      .goal-label {
+        font-size: 0.75rem;
+      }
+
+      .grade-row {
+        gap: 8px 10px;
+        padding: 8px 0;
+      }
+
+      .grade-row .grade-tile {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+      }
+
+      .grade-row .grade-tile-value {
+        font-size: 1.375rem;
+      }
+
+      .grade-row .grade-tile-weight {
+        min-width: 22px;
+        height: 22px;
+        padding: 0 5px;
+        font-size: 0.75rem;
+      }
+
+      .grade-editor {
+        gap: 10px;
+      }
+
+      .grade-editor .picker-group {
+        width: 100%;
+        justify-items: stretch;
+      }
+
+      .grade-editor .picker-label,
+      .goal-label {
+        padding-left: 6px;
+      }
+
+      .grade-editor .segmented,
+      .segmented-target {
+        display: grid;
+        width: 100%;
+      }
+
+      .grade-editor .segmented-grade,
+      .segmented-target {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .grade-editor .segmented-weight {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+
+      .grade-editor .segmented-option span,
+      .segmented-target .segmented-option span {
+        width: 100%;
+        min-width: 0;
+        min-height: 40px;
+        padding: 4px 2px;
+      }
+
+      .grade-editor .segmented-weight .segmented-option span {
+        font-size: 0.875rem;
+      }
+
+      .panel-head {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+
+      .goal-group {
+        width: 100%;
+        justify-items: stretch;
+      }
+
+      .results-grid {
+        gap: 8px;
+      }
+
+      .result-tile {
+        padding: 10px 12px;
+        border-radius: 14px;
+      }
+
+      .result-label {
+        font-size: 0.8125rem;
+      }
+
+      .add-button {
+        min-height: 44px;
+        padding: 10px 12px;
+      }
+
+      .variant-list {
+        max-height: 45vh;
+      }
+    }
+
+    @media (max-width: 360px) {
+      .app {
+        padding-top: 16px;
+      }
+
+      .app-title {
+        font-size: 1.125rem;
+      }
+
+      .panel {
+        padding: 12px;
+        border-radius: 16px;
+      }
+
+      .grade-row .grade-tile {
+        width: 44px;
+        height: 44px;
+      }
+
+      .grade-row .grade-tile-value {
+        font-size: 1.25rem;
+      }
+
+      .result-tile {
+        padding: 10px;
+      }
+
+      .variant-item {
+        gap: 8px;
+        padding: 8px 10px;
+      }
+
+      .variant-grades {
+        gap: 6px 10px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"></path></symbol>
+  </svg>
+
+  <div class="app">
+    <header class="app-header">
+      <h1 class="app-title">Средневзвешенный балл</h1>
+      <button type="button" class="icon-button theme-toggle" id="theme-toggle" aria-label="Включить тёмную тему" title="Включить тёмную тему">
+        <svg class="icon icon-sun" aria-hidden="true" focusable="false"><use href="#icon-sun"></use></svg>
+        <svg class="icon icon-moon" aria-hidden="true" focusable="false"><use href="#icon-moon"></use></svg>
+      </button>
+    </header>
+
+    <main>
+      <article class="card" id="card" aria-label="Калькулятор оценок"></article>
+    </main>
+  </div>
+
+  <script>
+    const GRADE_VALUES = [2, 3, 4, 5];
+    const WEIGHTS = [1, 3, 5, 6, 7, 8, 10];
+    const DEFAULT_TARGET = 5;
+    const DEFAULT_GRADE = { value: 5, weight: 1 };
+    const FINAL_GRADE_THRESHOLDS = [
+      { grade: 5, min: 4.6 },
+      { grade: 4, min: 3.6 },
+      { grade: 3, min: 2.6 }
+    ];
+    const EPSILON = 1e-9;
+
+    const cardEl = document.getElementById('card');
+    const themeToggle = document.getElementById('theme-toggle');
+
+    const state = loadState();
+    let expandedGradeIndex = null;
+
+    function getSystemTheme() {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light';
+    }
+
+    function createDefaultState(theme) {
+      return {
+        grades: [],
+        target: DEFAULT_TARGET,
+        theme
+      };
+    }
+
+    function loadState() {
+      const systemTheme = getSystemTheme();
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          return createDefaultState(systemTheme);
+        }
+
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') {
+          return createDefaultState(systemTheme);
+        }
+
+        const rawGrades = Array.isArray(parsed.grades) ? parsed.grades : [];
+        const grades = rawGrades.map(normalizeGrade).filter(Boolean);
+        const parsedTarget = parseTarget(parsed.target);
+        const target = parsedTarget === null ? DEFAULT_TARGET : parsedTarget;
+        const theme = parsed.theme === 'light' || parsed.theme === 'dark'
+          ? parsed.theme
+          : systemTheme;
+
+        return { grades, target, theme };
+      } catch (error) {
+        console.warn('Не удалось прочитать сохранённые данные.', error);
+        return createDefaultState(systemTheme);
+      }
+    }
+
+    function normalizeGrade(raw) {
+      if (!raw || typeof raw !== 'object') {
+        return null;
+      }
+
+      const value = Number(raw.value);
+      const weight = Number(raw.weight);
+
+      if (!GRADE_VALUES.includes(value) || !WEIGHTS.includes(weight)) {
+        return null;
+      }
+
+      return { value, weight };
+    }
+
+    function saveState() {
+      const data = {
+        grades: state.grades.map((grade) => ({ value: grade.value, weight: grade.weight })),
+        target: state.target,
+        theme: state.theme
+      };
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (error) {
+        console.warn('Не удалось сохранить данные.', error);
+      }
+    }
+
+    function getTotals(grades) {
+      let weightedSum = 0;
+      let totalWeight = 0;
+
+      for (const grade of grades) {
+        weightedSum += grade.value * grade.weight;
+        totalWeight += grade.weight;
+      }
+
+      return { weightedSum, totalWeight };
+    }
+
+    function formatAverage(grades) {
+      const { weightedSum, totalWeight } = getTotals(grades);
+      return totalWeight === 0 ? '—' : (weightedSum / totalWeight).toFixed(2);
+    }
+
+    function getFinalGradeFromAverage(average) {
+      for (const { grade, min } of FINAL_GRADE_THRESHOLDS) {
+        if (average + EPSILON >= min) {
+          return grade;
+        }
+      }
+      return 2;
+    }
+
+    function getFinalGrade(grades) {
+      const { weightedSum, totalWeight } = getTotals(grades);
+      return totalWeight === 0 ? null : getFinalGradeFromAverage(weightedSum / totalWeight);
+    }
+
+    function formatFinalGrade(grades) {
+      const grade = getFinalGrade(grades);
+      return grade === null ? '—' : String(grade);
+    }
+
+    function parseTarget(value) {
+      const target = Number(value);
+      return GRADE_VALUES.includes(target) ? target : null;
+    }
+
+    function getMinAverage(target) {
+      if (target <= 2) {
+        return -Infinity;
+      }
+      const threshold = FINAL_GRADE_THRESHOLDS.find((item) => item.grade === target);
+      return threshold ? threshold.min : null;
+    }
+
+    function formatWorkCount(count) {
+      const mod10 = count % 10;
+      const mod100 = count % 100;
+      let word = 'работ';
+      if (mod10 === 1 && mod100 !== 11) {
+        word = 'работа';
+      } else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+        word = 'работы';
+      }
+      return `${count} ${word}`;
+    }
+
+    function createWorkVariant(groups) {
+      const sortedGroups = groups.slice().sort((a, b) => (
+        b.weight - a.weight || b.grade - a.grade || b.count - a.count
+      ));
+      const gradeSum = sortedGroups.reduce((sum, group) => sum + group.grade * group.count, 0);
+      const totalWeight = sortedGroups.reduce((sum, group) => sum + group.weight * group.count, 0);
+      const key = sortedGroups
+        .map((group) => `${group.weight}:${group.grade}:${group.count}`)
+        .join('|');
+
+      return { groups: sortedGroups, gradeSum, totalWeight, key };
+    }
+
+    function findSimplestWorkVariants(types, count, deficit) {
+      const found = [];
+      const counts = new Array(types.length).fill(0);
+
+      function isMinimal(gain) {
+        const slack = gain - deficit;
+        for (let i = 0; i < types.length; i++) {
+          if (counts[i] > 0 && slack >= types[i].minDecrement - EPSILON) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      function search(start, remaining, gain) {
+        if (remaining === 0) {
+          if (gain + EPSILON >= deficit && isMinimal(gain)) {
+            found.push(counts.slice());
+          }
+          return;
+        }
+
+        const maxGain = types[start].gain;
+        if (gain + remaining * maxGain + EPSILON < deficit) {
+          return;
+        }
+
+        for (let i = start; i < types.length; i++) {
+          const type = types[i];
+          if (gain + remaining * type.gain + EPSILON < deficit) {
+            break;
+          }
+
+          const nextMaxGain = i + 1 < types.length ? types[i + 1].gain : 0;
+          const advantage = type.gain - nextMaxGain;
+          let minCopies = 1;
+          if (gain + remaining * nextMaxGain + EPSILON < deficit) {
+            if (advantage <= EPSILON) {
+              continue;
+            }
+            minCopies = Math.ceil(
+              (deficit - EPSILON - gain - remaining * nextMaxGain) / advantage
+            );
+            if (minCopies > remaining) {
+              continue;
+            }
+          }
+
+          for (let copies = minCopies; copies <= remaining; copies++) {
+            counts[i] = copies;
+            search(i + 1, remaining - copies, gain + copies * type.gain);
+          }
+          counts[i] = 0;
+        }
+      }
+
+      search(0, count, 0);
+
+      const variants = found.map((usedCounts) => {
+        const groups = [];
+        usedCounts.forEach((used, index) => {
+          if (used > 0) {
+            groups.push({
+              weight: types[index].weight,
+              grade: types[index].grade,
+              count: used
+            });
+          }
+        });
+        return createWorkVariant(groups);
+      });
+
+      variants.sort((a, b) => (
+        a.gradeSum - b.gradeSum
+        || a.totalWeight - b.totalWeight
+        || a.key.localeCompare(b.key)
+      ));
+
+      return variants;
+    }
+
+    function getForecast(state) {
+      const { grades, target } = state;
+      const { weightedSum, totalWeight } = getTotals(grades);
+      const currentFinal = totalWeight === 0
+        ? null
+        : getFinalGradeFromAverage(weightedSum / totalWeight);
+
+      if (currentFinal !== null && currentFinal >= target) {
+        return { type: 'achieved', text: 'Цель уже достигнута.' };
+      }
+
+      if (totalWeight === 0) {
+        return {
+          type: 'variants',
+          text: 'Нужно добавить:',
+          variants: [createWorkVariant([{ weight: 1, grade: target, count: 1 }])]
+        };
+      }
+
+      const minAverage = getMinAverage(target);
+      const deficit = minAverage * totalWeight - weightedSum;
+      const maxWorkGain = (5 - minAverage) * WEIGHTS[WEIGHTS.length - 1];
+      let count = Math.max(1, Math.ceil((deficit - EPSILON) / maxWorkGain));
+      while (count > 1 && (count - 1) * maxWorkGain + EPSILON >= deficit) {
+        count--;
+      }
+      while (count * maxWorkGain + EPSILON < deficit) {
+        count++;
+      }
+
+      const types = [];
+      WEIGHTS.forEach((weight, weightIndex) => {
+        GRADE_VALUES.forEach((grade, gradeIndex) => {
+          const gain = (grade - minAverage) * weight;
+          if (gain <= EPSILON) {
+            return;
+          }
+
+          const decrements = [];
+          if (gradeIndex > 0) {
+            decrements.push(gain - (GRADE_VALUES[gradeIndex - 1] - minAverage) * weight);
+          }
+          if (weightIndex > 0) {
+            decrements.push(gain - (grade - minAverage) * WEIGHTS[weightIndex - 1]);
+          }
+
+          types.push({
+            weight,
+            grade,
+            gain,
+            minDecrement: Math.min(...decrements)
+          });
+        });
+      });
+      types.sort((a, b) => b.gain - a.gain);
+
+      const variants = findSimplestWorkVariants(types, count, deficit);
+      const text = variants.length === 1
+        ? 'Нужно добавить:'
+        : 'Подходящие варианты:';
+
+      return { type: 'variants', text, variants };
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[char]);
+    }
+
+    function renderSegmented({ name, ariaLabel, values, selected, field, index, className = '' }) {
+      const indexAttr = index === undefined ? '' : ` data-index="${index}"`;
+      const options = values.map((value) => `
+        <label class="segmented-option">
+          <input type="radio" name="${name}" value="${value}" data-field="${field}"${indexAttr}${value === selected ? ' checked' : ''}>
+          <span>${value}</span>
+        </label>`).join('');
+
+      return `<div class="segmented ${className}" role="radiogroup" aria-label="${escapeHtml(ariaLabel)}">${options}</div>`;
+    }
+
+    function renderGradeTile(value, weight, className = '') {
+      return `
+        <span class="grade-tile ${className}" aria-hidden="true">
+          <span class="grade-tile-value">${value}</span>
+          <span class="grade-tile-weight">${weight}</span>
+        </span>`;
+    }
+
+    function getGradeTileLabel(grade, index) {
+      return `Изменить оценку №${index + 1}: оценка ${grade.value}, вес ${grade.weight}`;
+    }
+
+    function renderGradeRow(grade, index) {
+      const expanded = expandedGradeIndex === index;
+      const editorId = `grade-editor-${index}`;
+
+      return `
+        <div class="grade-row" data-grade="${index}">
+          <button
+            type="button"
+            class="grade-tile grade-tile-button"
+            data-action="toggle-grade"
+            data-index="${index}"
+            aria-expanded="${expanded}"
+            aria-controls="${editorId}"
+            aria-label="${escapeHtml(getGradeTileLabel(grade, index))}"
+            title="Изменить оценку"
+          >
+            <span class="grade-tile-value">${grade.value}</span>
+            <span class="grade-tile-weight">${grade.weight}</span>
+          </button>
+          <button
+            type="button"
+            class="icon-button remove-grade"
+            data-action="remove-grade"
+            data-index="${index}"
+            aria-label="Удалить оценку №${index + 1}"
+            title="Удалить оценку"
+          >
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-close"></use></svg>
+          </button>
+          <div class="grade-editor" id="${editorId}"${expanded ? '' : ' hidden'}>
+            <div class="picker-group">
+              <span class="picker-label" aria-hidden="true">Оценка</span>
+              ${renderSegmented({
+                name: `grade-value-${index}`,
+                ariaLabel: `Оценка №${index + 1}`,
+                values: GRADE_VALUES,
+                selected: grade.value,
+                field: 'grade-value',
+                index,
+                className: 'segmented-grade'
+              })}
+            </div>
+            <div class="picker-group">
+              <span class="picker-label" aria-hidden="true">Вес</span>
+              ${renderSegmented({
+                name: `grade-weight-${index}`,
+                ariaLabel: `Вес оценки №${index + 1}`,
+                values: WEIGHTS,
+                selected: grade.weight,
+                field: 'grade-weight',
+                index,
+                className: 'segmented-weight'
+              })}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderVariantWork(group) {
+      const count = group.count > 1
+        ? `<span class="variant-work-count">×${group.count}</span>`
+        : '';
+      return `
+        <span class="variant-work">
+          ${renderGradeTile(group.grade, group.weight, 'grade-tile-compact')}
+          ${count}
+          <span class="sr-only">${formatWorkCount(group.count)} весом ${group.weight} — оценка ${group.grade}</span>
+        </span>`;
+    }
+
+    function renderForecastContent(forecast) {
+      const text = `<p class="forecast-text">${escapeHtml(forecast.text)}</p>`;
+      if (!forecast.variants) {
+        return text;
+      }
+
+      const variants = forecast.variants;
+      const items = variants.map((variant, index) => {
+        const works = variant.groups
+          .map(renderVariantWork)
+          .join('<span class="variant-join">+</span>');
+        const number = variants.length > 1 ? `<span class="variant-index">${index + 1}</span>` : '';
+        return `<li class="variant-item">${number}<span class="variant-grades">${works}</span></li>`;
+      }).join('');
+
+      const count = variants.length > 1
+        ? `<p class="forecast-count">Найдено вариантов: ${variants.length}</p>`
+        : '';
+
+      return `${text}<ul class="variant-list">${items}</ul>${count}`;
+    }
+
+    function render() {
+      const forecast = getForecast(state);
+      const gradesHtml = state.grades.length > 0
+        ? `<div class="grades-list">${state.grades.map(renderGradeRow).join('')}</div>`
+        : '<p class="empty-hint">Оценок пока нет.</p>';
+
+      cardEl.innerHTML = `
+        <section class="panel" aria-labelledby="grades-title">
+          <h2 class="panel-title" id="grades-title">Оценки</h2>
+          ${gradesHtml}
+          <button type="button" class="add-button" data-action="add-grade" aria-label="Добавить оценку" title="Добавить оценку">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"></use></svg>
+            <span>Добавить оценку</span>
+          </button>
+        </section>
+
+        <section class="panel" aria-labelledby="summary-title">
+          <h2 class="panel-title" id="summary-title">Итог</h2>
+          <div class="results-grid">
+            <div class="result-tile">
+              <span class="result-label">Средний балл</span>
+              <span class="average-value">${formatAverage(state.grades)}</span>
+            </div>
+            <div class="result-tile result-tile-final">
+              <span class="result-label">Итоговая</span>
+              <span class="final-grade-value">${formatFinalGrade(state.grades)}</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="needed-title">
+          <div class="panel-head">
+            <h2 class="panel-title" id="needed-title">Прогноз</h2>
+            <div class="goal-group">
+              <span class="goal-label" aria-hidden="true">Цель</span>
+              ${renderSegmented({
+                name: 'target',
+                ariaLabel: 'Целевая итоговая оценка',
+                values: GRADE_VALUES,
+                selected: state.target,
+                field: 'target',
+                className: 'segmented-grade segmented-target'
+              })}
+            </div>
+          </div>
+          <div class="forecast-result" data-state="${forecast.type}" aria-live="polite">${renderForecastContent(forecast)}</div>
+        </section>
+      `;
+    }
+
+    function prefersReducedMotion() {
+      return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function animateElement(element, keyframes, options) {
+      if (!element || prefersReducedMotion() || typeof element.animate !== 'function') {
+        return null;
+      }
+      return element.animate(keyframes, options);
+    }
+
+    function animateCardIn() {
+      animateElement(cardEl, [
+        { opacity: 0, transform: 'translateY(10px) scale(0.985)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' }
+      ], {
+        duration: 360,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        fill: 'backwards'
+      });
+    }
+
+    function animateRowIn(row) {
+      animateElement(row, [
+        { opacity: 0, transform: 'translateY(-6px) scale(0.98)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' }
+      ], {
+        duration: 240,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+      });
+    }
+
+    function animateAverage() {
+      const averageEl = cardEl.querySelector('.average-value');
+      animateElement(averageEl, [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.06)', offset: 0.4 },
+        { transform: 'scale(1)' }
+      ], {
+        duration: 300,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+      });
+    }
+
+    function animateFinalGrade() {
+      const finalEl = cardEl.querySelector('.final-grade-value');
+      animateElement(finalEl, [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.08)', offset: 0.4 },
+        { transform: 'scale(1)' }
+      ], {
+        duration: 300,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+      });
+    }
+
+    function animateForecast() {
+      const resultEl = cardEl.querySelector('.forecast-result');
+      animateElement(resultEl, [
+        { opacity: 0, transform: 'translateY(4px) scale(0.97)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' }
+      ], {
+        duration: 220,
+        easing: 'ease-out'
+      });
+    }
+
+    function animateOut(element, done) {
+      if (!element || prefersReducedMotion() || typeof element.animate !== 'function') {
+        done();
+        return;
+      }
+
+      element.style.pointerEvents = 'none';
+      let finished = false;
+      const finish = () => {
+        if (finished) {
+          return;
+        }
+        finished = true;
+        done();
+      };
+
+      const animation = element.animate([
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+        { opacity: 0, transform: 'translateY(-6px) scale(0.98)' }
+      ], {
+        duration: 180,
+        easing: 'ease-in',
+        fill: 'forwards'
+      });
+
+      animation.onfinish = finish;
+      animation.oncancel = finish;
+    }
+
+    function updateAverage() {
+      const averageEl = cardEl.querySelector('.average-value');
+      if (!averageEl) {
+        return;
+      }
+
+      const average = formatAverage(state.grades);
+      if (averageEl.textContent !== average) {
+        averageEl.textContent = average;
+        animateAverage();
+      }
+    }
+
+    function updateFinalGrade() {
+      const finalEl = cardEl.querySelector('.final-grade-value');
+      if (!finalEl) {
+        return;
+      }
+
+      const finalGrade = formatFinalGrade(state.grades);
+      if (finalEl.textContent !== finalGrade) {
+        finalEl.textContent = finalGrade;
+        animateFinalGrade();
+      }
+    }
+
+    function updateForecast() {
+      const resultEl = cardEl.querySelector('.forecast-result');
+      if (!resultEl) {
+        return;
+      }
+
+      const forecast = getForecast(state);
+      const html = renderForecastContent(forecast);
+      if (resultEl.dataset.state === forecast.type && resultEl.innerHTML === html) {
+        return;
+      }
+
+      resultEl.dataset.state = forecast.type;
+      resultEl.innerHTML = html;
+      animateForecast();
+    }
+
+    function updateGradeTile(index) {
+      const grade = state.grades[index];
+      const row = cardEl.querySelector(`.grade-row[data-grade="${index}"]`);
+      if (!grade || !row) {
+        return;
+      }
+
+      const valueEl = row.querySelector('.grade-tile-value');
+      const weightEl = row.querySelector('.grade-tile-weight');
+      const tileButton = row.querySelector('.grade-tile-button');
+      if (valueEl) {
+        valueEl.textContent = String(grade.value);
+      }
+      if (weightEl) {
+        weightEl.textContent = String(grade.weight);
+      }
+      if (tileButton) {
+        tileButton.setAttribute('aria-label', getGradeTileLabel(grade, index));
+      }
+    }
+
+    function updateSummary() {
+      updateAverage();
+      updateFinalGrade();
+      updateForecast();
+    }
+
+    function applyTheme() {
+      document.documentElement.dataset.theme = state.theme;
+
+      const isDark = state.theme === 'dark';
+      const label = isDark ? 'Включить светлую тему' : 'Включить тёмную тему';
+      themeToggle.setAttribute('aria-label', label);
+      themeToggle.setAttribute('title', label);
+    }
+
+    function focusNewRow(row) {
+      const input = row && row.querySelector('input[type="radio"]:checked');
+      if (input) {
+        input.focus();
+      }
+    }
+
+    function toggleGradeEditor(index) {
+      if (!state.grades[index]) {
+        return;
+      }
+
+      expandedGradeIndex = expandedGradeIndex === index ? null : index;
+      render();
+
+      const row = cardEl.querySelector(`.grade-row[data-grade="${index}"]`);
+      if (!row) {
+        return;
+      }
+
+      if (expandedGradeIndex === index) {
+        focusNewRow(row);
+      } else {
+        const tileButton = row.querySelector('[data-action="toggle-grade"]');
+        if (tileButton) {
+          tileButton.focus();
+        }
+      }
+    }
+
+    function addGrade() {
+      state.grades.push({ ...DEFAULT_GRADE });
+      expandedGradeIndex = state.grades.length - 1;
+      saveState();
+      render();
+
+      const newIndex = state.grades.length - 1;
+      const row = cardEl.querySelector(`.grade-row[data-grade="${newIndex}"]`);
+      animateRowIn(row);
+      animateAverage();
+      animateFinalGrade();
+      animateForecast();
+      focusNewRow(row);
+    }
+
+    function removeGrade(gradeIndex) {
+      const grade = state.grades[gradeIndex];
+      if (!grade) {
+        return;
+      }
+
+      const row = cardEl.querySelector(`.grade-row[data-grade="${gradeIndex}"]`);
+      if (!row || row.dataset.removing === 'true') {
+        return;
+      }
+      row.dataset.removing = 'true';
+
+      animateOut(row, () => {
+        const currentIndex = state.grades.indexOf(grade);
+        if (currentIndex === -1) {
+          return;
+        }
+
+        state.grades.splice(currentIndex, 1);
+        if (expandedGradeIndex === currentIndex) {
+          expandedGradeIndex = null;
+        } else if (expandedGradeIndex !== null && expandedGradeIndex > currentIndex) {
+          expandedGradeIndex--;
+        }
+        saveState();
+        render();
+        animateAverage();
+        animateFinalGrade();
+        animateForecast();
+
+        const focusTarget = cardEl.querySelector('[data-action="add-grade"]');
+        if (focusTarget) {
+          focusTarget.focus();
+        }
+      });
+    }
+
+    cardEl.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-action]');
+      if (!button || !cardEl.contains(button)) {
+        return;
+      }
+
+      const action = button.dataset.action;
+      if (action === 'add-grade') {
+        addGrade();
+      } else if (action === 'remove-grade') {
+        removeGrade(Number(button.dataset.index));
+      } else if (action === 'toggle-grade') {
+        toggleGradeEditor(Number(button.dataset.index));
+      }
+    });
+
+    cardEl.addEventListener('change', (event) => {
+      const input = event.target;
+      if (!input || !input.matches || !input.matches('input[type="radio"][data-field]')) {
+        return;
+      }
+
+      const field = input.dataset.field;
+      const index = Number(input.dataset.index);
+      const value = Number(input.value);
+
+      if (field === 'target') {
+        const target = parseTarget(value);
+        if (target === null) {
+          return;
+        }
+        state.target = target;
+        saveState();
+        updateForecast();
+        return;
+      }
+
+      if (field === 'grade-value') {
+        const grade = state.grades[index];
+        if (!grade || !GRADE_VALUES.includes(value)) {
+          return;
+        }
+        grade.value = value;
+        saveState();
+        updateGradeTile(index);
+        updateSummary();
+      } else if (field === 'grade-weight') {
+        const grade = state.grades[index];
+        if (!grade || !WEIGHTS.includes(value)) {
+          return;
+        }
+        grade.weight = value;
+        saveState();
+        updateGradeTile(index);
+        updateSummary();
+      }
+    });
+
+    themeToggle.addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+    });
+
+    applyTheme();
+    render();
+    animateCardIn();
+  </script>
+</body>
+</html>
