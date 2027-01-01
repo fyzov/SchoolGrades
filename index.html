@@ -4,16 +4,35 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Калькулятор средневзвешенного балла и итоговой оценки: посчитайте средний балл, итоговую оценку и узнайте, какие работы добавить для достижения цели.">
+  <meta name="theme-color" id="theme-color" content="#f4f5f7">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232457d6'/%3E%3Ctext x='16' y='22' font-family='Arial, sans-serif' font-size='18' font-weight='700' text-anchor='middle' fill='%23ffffff'%3E5%3C/text%3E%3C/svg%3E">
   <title>Средневзвешенный балл</title>
   <script>
     const STORAGE_KEY = 'weighted-grade-calculator';
 
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (saved && (saved.theme === 'light' || saved.theme === 'dark')) {
-        document.documentElement.dataset.theme = saved.theme;
+    (() => {
+      let theme = null;
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && (saved.theme === 'light' || saved.theme === 'dark')) {
+          theme = saved.theme;
+        }
+      } catch {}
+
+      if (!theme) {
+        theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light';
       }
-    } catch {}
+
+      document.documentElement.dataset.theme = theme;
+
+      const themeColorMeta = document.getElementById('theme-color');
+      if (themeColorMeta) {
+        themeColorMeta.setAttribute('content', theme === 'dark' ? '#000000' : '#f4f5f7');
+      }
+    })();
   </script>
   <style>
     *,
@@ -643,6 +662,112 @@
       font-size: 0.75rem;
     }
 
+    .forecast-margin {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.8125rem;
+    }
+
+    .variant-badge {
+      flex: 0 0 auto;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      color: var(--accent-contrast);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .result-caption {
+      color: var(--muted);
+      font-size: 0.6875rem;
+      line-height: 1.2;
+    }
+
+    .grade-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .grade-actions .icon-button {
+      border-color: var(--line);
+    }
+
+    .icon-button-danger {
+      color: var(--danger);
+    }
+
+    @media (hover: hover) {
+      .icon-button-danger:hover {
+        background: var(--surface-muted);
+        color: var(--danger);
+      }
+    }
+
+    .notice {
+      margin: 12px 0 0;
+      padding: 10px 14px;
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.875rem;
+    }
+
+    .notice[data-kind="storage"],
+    .notice[data-kind="import"] {
+      border-color: var(--danger);
+    }
+
+    .noscript-note {
+      margin: 0 0 16px;
+      padding: 12px 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.875rem;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      max-width: calc(100vw - 32px);
+      padding: 10px 12px 10px 16px;
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+      transform: translateX(-50%);
+      transition: background-color 300ms var(--ease), border-color 300ms var(--ease), color 300ms var(--ease);
+    }
+
+    .toast-text {
+      font-size: 0.875rem;
+    }
+
+    .toast-action {
+      min-height: 32px;
+      padding: 6px 12px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      color: var(--accent-contrast);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      transition: background-color var(--speed) var(--ease), color var(--speed) var(--ease);
+    }
+
     @media (max-width: 560px) {
       .app {
         padding: 20px max(12px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -829,6 +954,9 @@
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></symbol>
     <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></symbol>
     <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"></path></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"></path></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"></path></symbol>
   </svg>
 
   <div class="app">
@@ -840,10 +968,24 @@
       </button>
     </header>
 
+    <noscript>
+      <p class="noscript-note">Для работы калькулятора необходимо включить JavaScript в браузере.</p>
+    </noscript>
+
     <main>
       <article class="card" id="card" aria-label="Калькулятор оценок"></article>
+      <div class="notice" id="storage-notice" role="alert" hidden></div>
     </main>
   </div>
+
+  <div class="toast" id="toast" hidden>
+    <span class="toast-text" id="toast-message" role="status" aria-live="polite"></span>
+    <button type="button" class="toast-action" id="toast-undo">Отменить</button>
+  </div>
+
+  <div class="sr-only" id="status-live" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <input type="file" id="import-file" accept="application/json,.json" hidden>
 
   <script>
     const GRADE_VALUES = [2, 3, 4, 5];
@@ -859,9 +1001,17 @@
 
     const cardEl = document.getElementById('card');
     const themeToggle = document.getElementById('theme-toggle');
+    const storageNotice = document.getElementById('storage-notice');
+    const statusLive = document.getElementById('status-live');
+    const toastEl = document.getElementById('toast');
+    const toastMessage = document.getElementById('toast-message');
+    const toastUndo = document.getElementById('toast-undo');
+    const importFile = document.getElementById('import-file');
 
     const state = loadState();
     let expandedGradeIndex = null;
+    const undoStack = [];
+    let undoTimer = null;
 
     function getSystemTheme() {
       return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -869,40 +1019,43 @@
         : 'light';
     }
 
-    function createDefaultState(theme) {
+    function createDefaultState() {
       return {
         grades: [],
         target: DEFAULT_TARGET,
-        theme
+        theme: null,
+        lastGrade: { ...DEFAULT_GRADE }
       };
     }
 
-    function loadState() {
-      const systemTheme = getSystemTheme();
+    function parseSavedTheme(value) {
+      return value === 'light' || value === 'dark' ? value : null;
+    }
 
+    function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          return createDefaultState(systemTheme);
+          return createDefaultState();
         }
 
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object') {
-          return createDefaultState(systemTheme);
+          return createDefaultState();
         }
 
         const rawGrades = Array.isArray(parsed.grades) ? parsed.grades : [];
         const grades = rawGrades.map(normalizeGrade).filter(Boolean);
         const parsedTarget = parseTarget(parsed.target);
         const target = parsedTarget === null ? DEFAULT_TARGET : parsedTarget;
-        const theme = parsed.theme === 'light' || parsed.theme === 'dark'
-          ? parsed.theme
-          : systemTheme;
+        const theme = parseSavedTheme(parsed.theme);
+        const lastGrade = normalizeGrade(parsed.lastGrade) || { ...DEFAULT_GRADE };
 
-        return { grades, target, theme };
+        return { grades, target, theme, lastGrade };
       } catch (error) {
         console.warn('Не удалось прочитать сохранённые данные.', error);
-        return createDefaultState(systemTheme);
+        showNotice('Не удалось прочитать сохранённые данные в этом браузере.', 'storage');
+        return createDefaultState();
       }
     }
 
@@ -925,14 +1078,32 @@
       const data = {
         grades: state.grades.map((grade) => ({ value: grade.value, weight: grade.weight })),
         target: state.target,
-        theme: state.theme
+        theme: state.theme,
+        lastGrade: { value: state.lastGrade.value, weight: state.lastGrade.weight }
       };
 
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        hideNotice('storage');
       } catch (error) {
         console.warn('Не удалось сохранить данные.', error);
+        showNotice('Не удалось сохранить данные в этом браузере.', 'storage');
       }
+    }
+
+    function showNotice(message, kind = 'info') {
+      storageNotice.textContent = message;
+      storageNotice.dataset.kind = kind;
+      storageNotice.hidden = false;
+    }
+
+    function hideNotice(kind) {
+      if (kind && storageNotice.dataset.kind !== kind) {
+        return;
+      }
+      storageNotice.hidden = true;
+      delete storageNotice.dataset.kind;
+      storageNotice.textContent = '';
     }
 
     function getTotals(grades) {
@@ -949,7 +1120,7 @@
 
     function formatAverage(grades) {
       const { weightedSum, totalWeight } = getTotals(grades);
-      return totalWeight === 0 ? '—' : (weightedSum / totalWeight).toFixed(2);
+      return totalWeight === 0 ? '—' : (weightedSum / totalWeight).toFixed(2).replace('.', ',');
     }
 
     function getFinalGradeFromAverage(average) {
@@ -1090,23 +1261,45 @@
       return variants;
     }
 
+    function getMarginCount(grades, target) {
+      const minAverage = getMinAverage(target);
+      if (minAverage === null || !Number.isFinite(minAverage) || target <= 2) {
+        return 0;
+      }
+
+      const { weightedSum, totalWeight } = getTotals(grades);
+      if (totalWeight === 0) {
+        return 0;
+      }
+
+      const margin = (weightedSum - minAverage * totalWeight) / (minAverage - 2);
+      if (!Number.isFinite(margin) || margin <= EPSILON) {
+        return 0;
+      }
+
+      return Math.max(0, Math.floor(margin + EPSILON));
+    }
+
     function getForecast(state) {
       const { grades, target } = state;
       const { weightedSum, totalWeight } = getTotals(grades);
-      const currentFinal = totalWeight === 0
-        ? null
-        : getFinalGradeFromAverage(weightedSum / totalWeight);
-
-      if (currentFinal !== null && currentFinal >= target) {
-        return { type: 'achieved', text: 'Цель уже достигнута.' };
-      }
 
       if (totalWeight === 0) {
         return {
-          type: 'variants',
-          text: 'Нужно добавить:',
-          variants: [createWorkVariant([{ weight: 1, grade: target, count: 1 }])]
+          type: 'empty',
+          text: 'Добавьте оценки, чтобы увидеть прогноз.'
         };
+      }
+
+      const currentFinal = getFinalGradeFromAverage(weightedSum / totalWeight);
+
+      if (currentFinal !== null && currentFinal >= target) {
+        const marginCount = getMarginCount(grades, target);
+        const marginText = marginCount > 0
+          ? `Запас: ещё ${formatWorkCount(marginCount)} с оценкой 2 (вес 1) — итоговая не опустится ниже ${target}.`
+          : null;
+
+        return { type: 'achieved', text: 'Цель уже достигнута.', marginText };
       }
 
       const minAverage = getMinAverage(target);
@@ -1148,10 +1341,43 @@
 
       const variants = findSimplestWorkVariants(types, count, deficit);
       const text = variants.length === 1
-        ? 'Нужно добавить:'
+        ? 'Нужно получить:'
         : 'Подходящие варианты:';
 
       return { type: 'variants', text, variants };
+    }
+
+    function describeVariant(variant) {
+      return variant.groups
+        .map((group) => `${formatWorkCount(group.count)} с оценкой ${group.grade} (вес ${group.weight})`)
+        .join(', ');
+    }
+
+    function getForecastStatus(forecast) {
+      if (forecast.type === 'empty') {
+        return forecast.text;
+      }
+
+      if (forecast.type === 'achieved') {
+        return forecast.marginText ? `${forecast.text} ${forecast.marginText}` : forecast.text;
+      }
+
+      if (forecast.variants && forecast.variants.length === 1) {
+        return `Нужно получить: ${describeVariant(forecast.variants[0])}.`;
+      }
+
+      if (forecast.variants && forecast.variants.length > 1) {
+        return `Подходящие варианты: ${forecast.variants.length}. Рекомендуем первый.`;
+      }
+
+      return '';
+    }
+
+    function announceStatus(message) {
+      if (!statusLive || !message) {
+        return;
+      }
+      statusLive.textContent = message;
     }
 
     function escapeHtml(value) {
@@ -1259,8 +1485,11 @@
 
     function renderForecastContent(forecast) {
       const text = `<p class="forecast-text">${escapeHtml(forecast.text)}</p>`;
+      const margin = forecast.marginText
+        ? `<p class="forecast-margin">${escapeHtml(forecast.marginText)}</p>`
+        : '';
       if (!forecast.variants) {
-        return text;
+        return `${text}${margin}`;
       }
 
       const variants = forecast.variants;
@@ -1269,14 +1498,17 @@
           .map(renderVariantWork)
           .join('<span class="variant-join">+</span>');
         const number = variants.length > 1 ? `<span class="variant-index">${index + 1}</span>` : '';
-        return `<li class="variant-item">${number}<span class="variant-grades">${works}</span></li>`;
+        const badge = variants.length > 1 && index === 0
+          ? '<span class="variant-badge">Рекомендуем</span>'
+          : '';
+        return `<li class="variant-item">${number}${badge}<span class="variant-grades">${works}</span></li>`;
       }).join('');
 
       const count = variants.length > 1
         ? `<p class="forecast-count">Найдено вариантов: ${variants.length}</p>`
         : '';
 
-      return `${text}<ul class="variant-list">${items}</ul>${count}`;
+      return `${text}${margin}<ul class="variant-list">${items}</ul>${count}`;
     }
 
     function render() {
@@ -1285,9 +1517,26 @@
         ? `<div class="grades-list">${state.grades.map(renderGradeRow).join('')}</div>`
         : '<p class="empty-hint">Оценок пока нет.</p>';
 
+      const clearButton = state.grades.length > 0
+        ? `<button type="button" class="icon-button icon-button-danger" data-action="clear-grades" aria-label="Очистить всё" title="Очистить всё">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-trash"></use></svg>
+          </button>`
+        : '';
+
       cardEl.innerHTML = `
         <section class="panel" aria-labelledby="grades-title">
-          <h2 class="panel-title" id="grades-title">Оценки</h2>
+          <div class="panel-head">
+            <h2 class="panel-title" id="grades-title">Оценки</h2>
+            <div class="grade-actions">
+              <button type="button" class="icon-button" data-action="export-grades" aria-label="Экспорт" title="Экспорт">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-upload"></use></svg>
+              </button>
+              <button type="button" class="icon-button" data-action="import-grades" aria-label="Импорт" title="Импорт">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-download"></use></svg>
+              </button>
+              ${clearButton}
+            </div>
+          </div>
           ${gradesHtml}
           <button type="button" class="add-button" data-action="add-grade" aria-label="Добавить оценку" title="Добавить оценку">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-plus"></use></svg>
@@ -1299,12 +1548,13 @@
           <h2 class="panel-title" id="summary-title">Итог</h2>
           <div class="results-grid">
             <div class="result-tile">
-              <span class="result-label">Средний балл</span>
+              <span class="result-label">Средневзвешенный</span>
               <span class="average-value">${formatAverage(state.grades)}</span>
             </div>
             <div class="result-tile result-tile-final">
               <span class="result-label">Итоговая</span>
               <span class="final-grade-value">${formatFinalGrade(state.grades)}</span>
+              <span class="result-caption">по среднему баллу</span>
             </div>
           </div>
         </section>
@@ -1324,9 +1574,11 @@
               })}
             </div>
           </div>
-          <div class="forecast-result" data-state="${forecast.type}" aria-live="polite">${renderForecastContent(forecast)}</div>
+          <div class="forecast-result" data-state="${forecast.type}">${renderForecastContent(forecast)}</div>
         </section>
       `;
+
+      announceStatus(getForecastStatus(forecast));
     }
 
     function prefersReducedMotion() {
@@ -1459,6 +1711,7 @@
 
       const forecast = getForecast(state);
       const html = renderForecastContent(forecast);
+      announceStatus(getForecastStatus(forecast));
       if (resultEl.dataset.state === forecast.type && resultEl.innerHTML === html) {
         return;
       }
@@ -1495,10 +1748,20 @@
       updateForecast();
     }
 
-    function applyTheme() {
-      document.documentElement.dataset.theme = state.theme;
+    function getEffectiveTheme() {
+      return state.theme || getSystemTheme();
+    }
 
-      const isDark = state.theme === 'dark';
+    function applyTheme() {
+      const effective = getEffectiveTheme();
+      document.documentElement.dataset.theme = effective;
+
+      const themeColorMeta = document.getElementById('theme-color');
+      if (themeColorMeta) {
+        themeColorMeta.setAttribute('content', effective === 'dark' ? '#000000' : '#f4f5f7');
+      }
+
+      const isDark = effective === 'dark';
       const label = isDark ? 'Включить светлую тему' : 'Включить тёмную тему';
       themeToggle.setAttribute('aria-label', label);
       themeToggle.setAttribute('title', label);
@@ -1511,13 +1774,33 @@
       }
     }
 
+    function setGradeEditorState(index, expanded) {
+      const row = cardEl.querySelector(`.grade-row[data-grade="${index}"]`);
+      if (!row) {
+        return;
+      }
+
+      const editor = row.querySelector('.grade-editor');
+      const tileButton = row.querySelector('[data-action="toggle-grade"]');
+      if (editor) {
+        editor.hidden = !expanded;
+      }
+      if (tileButton) {
+        tileButton.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      }
+    }
+
     function toggleGradeEditor(index) {
       if (!state.grades[index]) {
         return;
       }
 
-      expandedGradeIndex = expandedGradeIndex === index ? null : index;
-      render();
+      const nextIndex = expandedGradeIndex === index ? null : index;
+
+      if (expandedGradeIndex !== null && expandedGradeIndex !== nextIndex) {
+        setGradeEditorState(expandedGradeIndex, false);
+      }
+      expandedGradeIndex = nextIndex;
 
       const row = cardEl.querySelector(`.grade-row[data-grade="${index}"]`);
       if (!row) {
@@ -1525,8 +1808,10 @@
       }
 
       if (expandedGradeIndex === index) {
+        setGradeEditorState(index, true);
         focusNewRow(row);
       } else {
+        setGradeEditorState(index, false);
         const tileButton = row.querySelector('[data-action="toggle-grade"]');
         if (tileButton) {
           tileButton.focus();
@@ -1535,7 +1820,10 @@
     }
 
     function addGrade() {
-      state.grades.push({ ...DEFAULT_GRADE });
+      state.grades.push({
+        value: state.lastGrade.value,
+        weight: state.lastGrade.weight
+      });
       expandedGradeIndex = state.grades.length - 1;
       saveState();
       render();
@@ -1547,6 +1835,87 @@
       animateFinalGrade();
       animateForecast();
       focusNewRow(row);
+    }
+
+    function clearUndo() {
+      if (undoTimer !== null) {
+        clearTimeout(undoTimer);
+        undoTimer = null;
+      }
+      undoStack.length = 0;
+      toastEl.hidden = true;
+      toastMessage.textContent = '';
+    }
+
+    function scheduleUndoHide() {
+      if (undoTimer !== null) {
+        clearTimeout(undoTimer);
+      }
+      undoTimer = setTimeout(() => {
+        undoTimer = null;
+        if (undoStack.length === 0) {
+          return;
+        }
+        if (toastEl.contains(document.activeElement)) {
+          scheduleUndoHide();
+          return;
+        }
+        clearUndo();
+      }, 5000);
+    }
+
+    function showUndoToast(grade, index) {
+      undoStack.push({ grade: { value: grade.value, weight: grade.weight }, index });
+      toastEl.hidden = false;
+      toastMessage.textContent = 'Оценка удалена';
+      scheduleUndoHide();
+    }
+
+    function undoDelete() {
+      const entry = undoStack.pop();
+      if (!entry) {
+        return;
+      }
+
+      const { grade, index } = entry;
+      const restoreIndex = Math.min(index, state.grades.length);
+      state.grades.splice(restoreIndex, 0, { value: grade.value, weight: grade.weight });
+      if (expandedGradeIndex !== null && expandedGradeIndex >= restoreIndex) {
+        expandedGradeIndex++;
+      }
+      if (undoStack.length === 0) {
+        clearUndo();
+      } else {
+        scheduleUndoHide();
+      }
+      saveState();
+      render();
+      animateAverage();
+      animateFinalGrade();
+      animateForecast();
+
+      const tileButton = cardEl.querySelector(
+        `.grade-row[data-grade="${restoreIndex}"] [data-action="toggle-grade"]`
+      );
+      if (tileButton) {
+        tileButton.focus();
+      }
+    }
+
+    function focusAfterRemoval(removedIndex) {
+      const nextIndex = Math.min(removedIndex, state.grades.length - 1);
+      let focusTarget = null;
+      if (nextIndex >= 0) {
+        focusTarget = cardEl.querySelector(
+          `.grade-row[data-grade="${nextIndex}"] [data-action="toggle-grade"]`
+        );
+      }
+      if (!focusTarget) {
+        focusTarget = cardEl.querySelector('[data-action="add-grade"]');
+      }
+      if (focusTarget) {
+        focusTarget.focus();
+      }
     }
 
     function removeGrade(gradeIndex) {
@@ -1578,12 +1947,111 @@
         animateAverage();
         animateFinalGrade();
         animateForecast();
-
-        const focusTarget = cardEl.querySelector('[data-action="add-grade"]');
-        if (focusTarget) {
-          focusTarget.focus();
-        }
+        showUndoToast(grade, currentIndex);
+        focusAfterRemoval(currentIndex);
       });
+    }
+
+    function clearGrades() {
+      if (state.grades.length === 0) {
+        return;
+      }
+      if (!window.confirm('Удалить все оценки?')) {
+        return;
+      }
+
+      state.grades = [];
+      expandedGradeIndex = null;
+      clearUndo();
+      saveState();
+      render();
+      animateAverage();
+      animateFinalGrade();
+      animateForecast();
+
+      const addButton = cardEl.querySelector('[data-action="add-grade"]');
+      if (addButton) {
+        addButton.focus();
+      }
+    }
+
+    function exportGrades() {
+      const data = {
+        grades: state.grades.map((grade) => ({ value: grade.value, weight: grade.weight })),
+        target: state.target
+      };
+
+      try {
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'grades.json';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => {
+          URL.revokeObjectURL(url);
+        }, 1000);
+      } catch (error) {
+        console.warn('Не удалось экспортировать данные.', error);
+        showNotice('Не удалось экспортировать данные.', 'import');
+      }
+    }
+
+    function importGradesFromText(text) {
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch (error) {
+        parsed = null;
+      }
+
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.grades)) {
+        showNotice('Не удалось импортировать файл. Проверьте формат JSON.', 'import');
+        return;
+      }
+
+      const grades = parsed.grades.map(normalizeGrade).filter(Boolean);
+      if (parsed.grades.length > 0 && grades.length === 0) {
+        showNotice('В файле не найдено корректных оценок.', 'import');
+        return;
+      }
+
+      const parsedTarget = parseTarget(parsed.target);
+      state.grades = grades;
+      state.target = parsedTarget === null ? state.target : parsedTarget;
+      expandedGradeIndex = null;
+      clearUndo();
+      saveState();
+      hideNotice('import');
+      render();
+      animateAverage();
+      animateFinalGrade();
+      animateForecast();
+
+      const importButton = cardEl.querySelector('[data-action="import-grades"]');
+      if (importButton) {
+        importButton.focus();
+      }
+    }
+
+    function handleImportFile() {
+      const file = importFile.files && importFile.files[0];
+      if (!file) {
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        importGradesFromText(String(reader.result));
+        importFile.value = '';
+      };
+      reader.onerror = () => {
+        showNotice('Не удалось импортировать файл. Проверьте формат JSON.', 'import');
+        importFile.value = '';
+      };
+      reader.readAsText(file);
     }
 
     cardEl.addEventListener('click', (event) => {
@@ -1599,6 +2067,12 @@
         removeGrade(Number(button.dataset.index));
       } else if (action === 'toggle-grade') {
         toggleGradeEditor(Number(button.dataset.index));
+      } else if (action === 'clear-grades') {
+        clearGrades();
+      } else if (action === 'export-grades') {
+        exportGrades();
+      } else if (action === 'import-grades') {
+        importFile.click();
       }
     });
 
@@ -1629,6 +2103,7 @@
           return;
         }
         grade.value = value;
+        state.lastGrade = { value: grade.value, weight: grade.weight };
         saveState();
         updateGradeTile(index);
         updateSummary();
@@ -1638,6 +2113,7 @@
           return;
         }
         grade.weight = value;
+        state.lastGrade = { value: grade.value, weight: grade.weight };
         saveState();
         updateGradeTile(index);
         updateSummary();
@@ -1645,10 +2121,32 @@
     });
 
     themeToggle.addEventListener('click', () => {
-      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      state.theme = getEffectiveTheme() === 'dark' ? 'light' : 'dark';
       applyTheme();
       saveState();
     });
+
+    toastUndo.addEventListener('click', () => {
+      undoDelete();
+    });
+
+    importFile.addEventListener('change', () => {
+      handleImportFile();
+    });
+
+    if (window.matchMedia) {
+      const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const handleSystemThemeChange = () => {
+        if (state.theme === null) {
+          applyTheme();
+        }
+      };
+      if (typeof systemThemeQuery.addEventListener === 'function') {
+        systemThemeQuery.addEventListener('change', handleSystemThemeChange);
+      } else if (typeof systemThemeQuery.addListener === 'function') {
+        systemThemeQuery.addListener(handleSystemThemeChange);
+      }
+    }
 
     applyTheme();
     render();
