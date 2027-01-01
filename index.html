@@ -288,12 +288,6 @@
       margin-bottom: 10px;
     }
 
-    .empty-hint {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.875rem;
-    }
-
     .grade-row {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1515,7 +1509,7 @@
       const forecast = getForecast(state);
       const gradesHtml = state.grades.length > 0
         ? `<div class="grades-list">${state.grades.map(renderGradeRow).join('')}</div>`
-        : '<p class="empty-hint">Оценок пока нет.</p>';
+        : '';
 
       const clearButton = state.grades.length > 0
         ? `<button type="button" class="icon-button icon-button-danger" data-action="clear-grades" aria-label="Очистить всё" title="Очистить всё">
